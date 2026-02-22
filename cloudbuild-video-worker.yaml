@@ -1,0 +1,5 @@
+steps:
+- name: gcr.io/cloud-builders/docker
+  args: ['build', '-f', 'video_worker/Dockerfile', '-t', 'gcr.io/smart7-483514/video-worker-main', '.']
+images:
+- gcr.io/smart7-483514/video-worker-main

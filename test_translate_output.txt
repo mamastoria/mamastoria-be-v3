@@ -1,0 +1,59 @@
+﻿================================================================================
+GOOGLE TRANSLATE API TEST
+================================================================================
+python : Traceback (most 
+recent call last):
+At line:1 char:1
++ python 
+test_translate_simple.py 
+2>&1 | Out-File -FilePath 
+test_transl ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~
+    + CategoryInfo          
+    : NotSpecified: (Trace  
+  back (most recent call    
+ last)::String) [], Remo    
+teException
+    + FullyQualifiedErrorId 
+    : NativeCommandError
+ 
+  File "C:\Users\shwen\Docum
+ents\experimen\BE-MamaStoria
+Comics_v3\test_translate_sim
+ple.py", line 82, in 
+<module>
+    test_translation()
+    ~~~~~~~~~~~~~~~~^^
+  File "C:\Users\shwen\Docum
+ents\experimen\BE-MamaStoria
+Comics_v3\test_translate_sim
+ple.py", line 26, in 
+test_translation
+    print(f"\n\U0001f4dd 
+Testing translation of 
+{len(sample_texts)} 
+Indonesian texts to 
+English...")
+    ~~~~~^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^
+  File "C:\Program Files\Win
+dowsApps\PythonSoftwareFound
+ation.Python.3.13_3.13.3312.
+0_x64__qbz5n2kfra8p0\Lib\enc
+odings\cp1252.py", line 19, 
+in encode
+    return codecs.charmap_en
+code(input,self.errors,encod
+ing_table)[0]
+           ~~~~~~~~~~~~~~~~~
+~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^
+UnicodeEncodeError: 
+'charmap' codec can't 
+encode character 
+'\U0001f4dd' in position 2: 
+character maps to 
+<undefined>

@@ -1,0 +1,115 @@
+name: Deploy to Cloud Run
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # Allows manual trigger
+
+env:
+  PROJECT_ID: nanobananacomic-482111
+  SERVICE_NAME: nanobanana-backend
+  REGION: us-central1
+
+jobs:
+  deploy-backend:
+    name: Deploy Backend (US)
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Google Auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Authorize Docker
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and Push Backend
+        run: |
+          docker build -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:${{ github.sha }} .
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:${{ github.sha }}
+
+      - name: Deploy Backend
+        run: |
+          gcloud run deploy ${{ env.SERVICE_NAME }} \
+            --image ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:${{ github.sha }} \
+            --region ${{ env.REGION }} \
+            --platform managed \
+            --allow-unauthenticated \
+            --service-account nanobanana-comic-sa@${{ env.PROJECT_ID }}.iam.gserviceaccount.com \
+            --add-cloudsql-instances ${{ env.PROJECT_ID }}:${{ env.REGION }}:cloudsql-nanobanana-us \
+            --memory 4Gi \
+            --cpu 4 \
+            --timeout 900 \
+            --set-env-vars "APP_ENV=production,GOOGLE_CLOUD_PROJECT=${{ env.PROJECT_ID }},GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }},GOOGLE_BUCKET_NAME=nanobanana-storage,VERTEX_LOCATION=${{ env.REGION }},USE_CLOUD_SQL_CONNECTOR=true,CLOUD_SQL_CONNECTION_NAME=${{ env.PROJECT_ID }}:${{ env.REGION }}:cloudsql-nanobanana-us,DOKU_IS_PRODUCTION=true,DOKU_CLIENT_ID=BRN-0280-1765767732062,DOKU_SECRET_KEY=SK-Mb7Lbo9POYkyOCpv1vG2,DOKU_NOTIFICATION_SECRET=SK-Mb7Lbo9POYkyOCpv1vG2,USE_MOCK_PAYMENT=false" \
+            --set-secrets "SECRET_KEY=SECRET_KEY:latest,JWT_SECRET_KEY=JWT_SECRET_KEY:latest,DATABASE_URL=DATABASE_URL:latest"
+
+      - name: Show Backend URL
+        run: |
+          echo "🚀 Backend deployed:"
+          gcloud run services describe ${{ env.SERVICE_NAME }} --region ${{ env.REGION }} --format='value(status.url)'
+
+  deploy-worker:
+    name: Deploy Worker (Asia)
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Google Auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Authorize Docker (Asia)
+        run: gcloud auth configure-docker asia-southeast2-docker.pkg.dev --quiet
+
+      - name: Build and Push Worker
+        run: |
+          docker build -f Dockerfile.worker -t asia-southeast2-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/nanobanana-worker:${{ github.sha }} .
+          docker push asia-southeast2-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/nanobanana-worker:${{ github.sha }}
+
+      - name: Deploy Worker
+        run: |
+          gcloud run deploy nanobanana-worker \
+            --image asia-southeast2-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/nanobanana-worker:${{ github.sha }} \
+            --region asia-southeast2 \
+            --platform managed \
+            --no-allow-unauthenticated \
+            --service-account nanobanana-comic-sa@${{ env.PROJECT_ID }}.iam.gserviceaccount.com \
+            --add-cloudsql-instances ${{ env.PROJECT_ID }}:us-central1:cloudsql-nanobanana-us \
+            --memory 8Gi \
+            --cpu 4 \
+            --timeout 3600 \
+            --min-instances 0 \
+            --max-instances 10 \
+            --set-env-vars "APP_ENV=production,GOOGLE_CLOUD_PROJECT=${{ env.PROJECT_ID }},GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }},GOOGLE_BUCKET_NAME=nanobanana-storage,VERTEX_LOCATION=us-central1,USE_CLOUD_SQL_CONNECTOR=true,CLOUD_SQL_CONNECTION_NAME=${{ env.PROJECT_ID }}:us-central1:cloudsql-nanobanana-us,IS_WORKER=true" \
+            --set-secrets "SECRET_KEY=SECRET_KEY:latest,JWT_SECRET_KEY=JWT_SECRET_KEY:latest,DATABASE_URL=DATABASE_URL:latest"
+
+      - name: Show Worker URL
+        run: |
+          echo "🚀 Worker deployed:"
+          gcloud run services describe nanobanana-worker --region asia-southeast2 --format='value(status.url)'
